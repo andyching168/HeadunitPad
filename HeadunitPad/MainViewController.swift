@@ -27,8 +27,8 @@ class MainViewController: UIViewController {
 
     private let titleLabel: UILabel = {
         let label = UILabel()
-        label.text = "HeadunitPad"
-        label.font = .systemFont(ofSize: 48, weight: .bold)
+        label.text = "HeadunitPhone"
+        label.font = .systemFont(ofSize: UIDevice.current.userInterfaceIdiom == .phone ? 32 : 48, weight: .bold)
         label.textAlignment = .center
         label.translatesAutoresizingMaskIntoConstraints = false
         return label
@@ -50,8 +50,8 @@ class MainViewController: UIViewController {
 
     private let subtitleLabel: UILabel = {
         let label = UILabel()
-        label.text = "Android Auto for iPad"
-        label.font = .systemFont(ofSize: 20, weight: .regular)
+        label.text = "Wireless Android Auto"
+        label.font = .systemFont(ofSize: UIDevice.current.userInterfaceIdiom == .phone ? 16 : 20, weight: .regular)
         label.textColor = .secondaryLabel
         label.textAlignment = .center
         label.translatesAutoresizingMaskIntoConstraints = false
@@ -62,7 +62,8 @@ class MainViewController: UIViewController {
         let label = UILabel()
         label.text = "Ready to connect"
         label.font = .systemFont(ofSize: 16, weight: .medium)
-        label.textColor = .tertiaryLabel
+        label.textColor = .secondaryLabel
+        label.numberOfLines = 2
         label.textAlignment = .center
         label.translatesAutoresizingMaskIntoConstraints = false
         return label
@@ -148,7 +149,7 @@ class MainViewController: UIViewController {
     }
 
     override var shouldAutorotate: Bool {
-        return false
+        return UIDevice.current.userInterfaceIdiom == .phone
     }
 
     override var supportedInterfaceOrientations: UIInterfaceOrientationMask {
@@ -170,11 +171,11 @@ class MainViewController: UIViewController {
     }
 
     private func applyOrientationLock() {
-        setNeedsUpdateOfSupportedInterfaceOrientations()
         touchOverlayView.isMultipleTouchEnabled = true
 
         let targetMask = supportedInterfaceOrientations
         if #available(iOS 16.0, *) {
+            setNeedsUpdateOfSupportedInterfaceOrientations()
             guard let scene = view.window?.windowScene else { return }
             let prefs = UIWindowScene.GeometryPreferences.iOS(interfaceOrientations: targetMask)
             scene.requestGeometryUpdate(prefs) { error in
@@ -250,6 +251,7 @@ class MainViewController: UIViewController {
     }
 
     private func setupConstraints() {
+        let compact = UIDevice.current.userInterfaceIdiom == .phone
         NSLayoutConstraint.activate([
             videoContainerView.leadingAnchor.constraint(equalTo: view.leadingAnchor),
             videoContainerView.trailingAnchor.constraint(equalTo: view.trailingAnchor),
@@ -258,34 +260,36 @@ class MainViewController: UIViewController {
 
             // Title
             titleLabel.centerXAnchor.constraint(equalTo: view.centerXAnchor),
-            titleLabel.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor, constant: 100),
+            titleLabel.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor, constant: compact ? 18 : 100),
 
             // Subtitle
             subtitleLabel.centerXAnchor.constraint(equalTo: view.centerXAnchor),
-            subtitleLabel.topAnchor.constraint(equalTo: titleLabel.bottomAnchor, constant: 16),
+            subtitleLabel.topAnchor.constraint(equalTo: titleLabel.bottomAnchor, constant: compact ? 4 : 16),
 
             // Status
             statusLabel.centerXAnchor.constraint(equalTo: view.centerXAnchor),
-            statusLabel.topAnchor.constraint(equalTo: subtitleLabel.bottomAnchor, constant: 32),
+            statusLabel.leadingAnchor.constraint(greaterThanOrEqualTo: view.safeAreaLayoutGuide.leadingAnchor, constant: 16),
+            statusLabel.trailingAnchor.constraint(lessThanOrEqualTo: view.safeAreaLayoutGuide.trailingAnchor, constant: -16),
+            statusLabel.topAnchor.constraint(equalTo: subtitleLabel.bottomAnchor, constant: compact ? 8 : 32),
 
             // Connect Button
             connectButton.centerXAnchor.constraint(equalTo: view.centerXAnchor),
-            connectButton.topAnchor.constraint(equalTo: statusLabel.bottomAnchor, constant: 48),
+            connectButton.topAnchor.constraint(equalTo: statusLabel.bottomAnchor, constant: compact ? 12 : 48),
             connectButton.widthAnchor.constraint(equalToConstant: 200),
 
             // Manual IP Button
             manualIPButton.centerXAnchor.constraint(equalTo: view.centerXAnchor),
-            manualIPButton.topAnchor.constraint(equalTo: connectButton.bottomAnchor, constant: 16),
+            manualIPButton.topAnchor.constraint(equalTo: connectButton.bottomAnchor, constant: compact ? 8 : 16),
             manualIPButton.widthAnchor.constraint(equalToConstant: 200),
 
             // Disconnect Button
             disconnectButton.centerXAnchor.constraint(equalTo: view.centerXAnchor),
-            disconnectButton.topAnchor.constraint(equalTo: statusLabel.bottomAnchor, constant: 48),
+            disconnectButton.topAnchor.constraint(equalTo: statusLabel.bottomAnchor, constant: compact ? 12 : 48),
             disconnectButton.widthAnchor.constraint(equalToConstant: 200),
 
             // Activity Indicator
             activityIndicator.centerXAnchor.constraint(equalTo: view.centerXAnchor),
-            activityIndicator.topAnchor.constraint(equalTo: manualIPButton.bottomAnchor, constant: 32),
+            activityIndicator.topAnchor.constraint(equalTo: manualIPButton.bottomAnchor, constant: compact ? 8 : 32),
 
             // Settings Button
             settingsButton.trailingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.trailingAnchor, constant: -16),
@@ -551,19 +555,21 @@ class MainViewController: UIViewController {
         })
 
         if !ProjectionSettings.supportsCellularIpad() {
-            alert.addAction(UIAlertAction(title: "GPS Source: Phone only (non-cellular iPad)", style: .default))
+            alert.addAction(UIAlertAction(title: "GPS Source: Android phone", style: .default))
         }
 
         if connectionManager.state == .running {
             alert.addAction(UIAlertAction(title: "Connection Details", style: .default) { [weak self] _ in
                 self?.presentConnectionDetails()
             })
+            if UIApplication.shared.supportsMultipleScenes {
             alert.addAction(UIAlertAction(title: "Open Video-Only Window", style: .default) { [weak self] _ in
                 self?.openVideoOnlyWindow()
             })
             alert.addAction(UIAlertAction(title: "Open Trackpad Window", style: .default) { [weak self] _ in
                 self?.openTrackpadWindow()
             })
+            }
             alert.addAction(UIAlertAction(title: "Disconnect", style: .destructive) { [weak self] _ in
                 self?.connectionManager.disconnect()
             })

@@ -13,7 +13,6 @@ final class NowPlayingCoordinator {
     private var keepAlivePlayer: AVQueuePlayer?
     private var keepAliveItem: AVPlayerItem?
     private var keepAliveLooper: AVPlayerLooper?
-    private var nowPlayingSession: MPNowPlayingSession?
     private var configuredCommandCenter: MPRemoteCommandCenter?
     private var lastPublishedIsPlaying: Bool?
     private var hasConfiguredAudioSession = false
@@ -21,11 +20,11 @@ final class NowPlayingCoordinator {
     private init() {}
 
     private var activeInfoCenter: MPNowPlayingInfoCenter {
-        nowPlayingSession?.nowPlayingInfoCenter ?? MPNowPlayingInfoCenter.default()
+        MPNowPlayingInfoCenter.default()
     }
 
     private var activeCommandCenter: MPRemoteCommandCenter {
-        nowPlayingSession?.remoteCommandCenter ?? MPRemoteCommandCenter.shared()
+        MPRemoteCommandCenter.shared()
     }
 
     func activate() {
@@ -58,7 +57,6 @@ final class NowPlayingCoordinator {
             self.clearRemoteCommands()
             self.activeInfoCenter.nowPlayingInfo = nil
             MPNowPlayingInfoCenter.default().nowPlayingInfo = nil
-            self.nowPlayingSession = nil
             UIApplication.shared.endReceivingRemoteControlEvents()
             print("NowPlayingCoordinator: deactivated")
         }
@@ -102,31 +100,10 @@ final class NowPlayingCoordinator {
             player.volume = 0.0001
             keepAliveItem = item
             keepAlivePlayer = player
-            item.nowPlayingInfo = makeNowPlayingInfo(metadata: metadata, playbackState: playbackState)
             keepAliveLooper = AVPlayerLooper(player: player, templateItem: item)
-            configureNowPlayingSession(for: player)
         }
 
         player.playImmediately(atRate: 1.0)
-    }
-
-    private func configureNowPlayingSession(for player: AVPlayer) {
-        let session = MPNowPlayingSession(players: [player])
-        session.automaticallyPublishesNowPlayingInfo = false
-        nowPlayingSession = session
-        session.becomeActiveIfPossible { [weak self] success in
-            print("NowPlayingCoordinator: now playing session active=\(success)")
-            guard success else { return }
-            DispatchQueue.main.async {
-                guard let self else { return }
-                self.configureRemoteCommands()
-                self.updateNowPlayingInfo(
-                    metadata: self.metadata,
-                    playbackState: self.playbackState,
-                    forceRepublish: true
-                )
-            }
-        }
     }
 
     private func stopSilentPlayback() {
@@ -134,14 +111,12 @@ final class NowPlayingCoordinator {
     }
 
     private func tearDownSilentPlayback() {
-        nowPlayingSession?.nowPlayingInfoCenter.nowPlayingInfo = nil
         keepAlivePlayer?.pause()
         keepAlivePlayer?.removeAllItems()
         keepAliveLooper?.disableLooping()
         keepAliveLooper = nil
         keepAlivePlayer = nil
         keepAliveItem = nil
-        nowPlayingSession = nil
     }
 
     private func pauseSilentPlayback() {
@@ -314,8 +289,6 @@ final class NowPlayingCoordinator {
         if forceRepublish || lastPublishedIsPlaying != playbackState.isPlaying {
             activeInfoCenter.nowPlayingInfo = nil
         }
-        keepAliveItem?.nowPlayingInfo = info
-        keepAlivePlayer?.currentItem?.nowPlayingInfo = info
         activeInfoCenter.nowPlayingInfo = info
         lastPublishedIsPlaying = playbackState.isPlaying
     }
